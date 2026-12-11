@@ -1,18 +1,19 @@
-name: Build SGWARTY ROOT for Windows
+name: Build SGWARTY ROOT
 
 on:
   workflow_dispatch:
   push:
-    branches: [ "main" ]
-
-permissions:
-  contents: read
+    branches:
+      - main
+      - master
 
 jobs:
   build:
-    runs-on: windows-latest
+    name: Build Windows x64
+    runs-on: windows-2022
+
     steps:
-      - name: Checkout source
+      - name: Checkout repository
         uses: actions/checkout@v5
 
       - name: Set up Python
@@ -27,38 +28,52 @@ jobs:
           host: 'windows'
           target: 'desktop'
           arch: 'win64_msvc2022_64'
-          modules: 'qtbase'
+          archives: 'qtbase'
           cache: false
           setup-python: false
-          aqtversion: '==3.2.1'
-          py7zrversion: '==0.22.*'
 
-      - name: Configure
+      - name: Configure CMake
         shell: pwsh
-        run: cmake -S . -B build -A x64 -DCMAKE_PREFIX_PATH="$env:QT_ROOT_DIR"
+        run: |
+          cmake -S . -B build -A x64 -DCMAKE_PREFIX_PATH="$env:QT_ROOT_DIR"
 
       - name: Compile Release
-        run: cmake --build build --config Release --parallel
+        shell: pwsh
+        run: |
+          cmake --build build --config Release --parallel
 
       - name: Assemble portable folder
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path package | Out-Null
-          Copy-Item build/Release/SgwartyRoot.exe package/SGWARTY_ROOT.exe
+
+          if (!(Test-Path "build/Release/SgwartyRoot.exe")) {
+            throw "SGWARTY ROOT EXE was not found after compilation."
+          }
+
+          Copy-Item "build/Release/SgwartyRoot.exe" "package/SGWARTY_ROOT.exe"
+
           windeployqt --release --no-translations --compiler-runtime --dir package package/SGWARTY_ROOT.exe
-          Copy-Item README.txt package/README.txt
+
+          if (Test-Path "README.txt") {
+            Copy-Item "README.txt" "package/README.txt"
+          }
+
           @'
-          SGWARTY ROOT — PORTABLE WINDOWS BUILD
+SGWARTY ROOT — PORTABLE WINDOWS BUILD
 
-          Запуск: дважды щёлкните SGWARTY_ROOT.exe.
-          Поддерживается Windows 10/11 x64.
-          Для обычного мониторинга права администратора не нужны.
-          Некоторые действия в диспетчере процессов ограничены правами Windows.
+Запуск: дважды щёлкните SGWARTY_ROOT.exe.
 
-          Приложение не обещает повышение FPS и не отключает системные службы.
-          Температуры и FPS в этой версии не реализованы.
-          '@ | Set-Content package/ПЕРЕД_ЗАПУСКОМ.txt -Encoding UTF8
-          Compress-Archive -Path package/* -DestinationPath SGWARTY_ROOT_PORTABLE_WINDOWS.zip -Force
+Поддерживается Windows 10/11 x64.
+
+Для обычного мониторинга права администратора не нужны.
+Некоторые действия в диспетчере процессов ограничены правами Windows.
+
+Приложение не обещает повышение FPS и не отключает системные службы.
+Температуры и FPS в этой версии не реализованы.
+'@ | Set-Content "package/ПЕРЕД_ЗАПУСКОМ.txt" -Encoding UTF8
+
+          Compress-Archive -Path "package/*" -DestinationPath "SGWARTY_ROOT_PORTABLE_WINDOWS.zip" -Force
 
       - name: Upload portable ZIP
         uses: actions/upload-artifact@v4
@@ -66,4 +81,4 @@ jobs:
           name: SGWARTY_ROOT_PORTABLE_WINDOWS
           path: SGWARTY_ROOT_PORTABLE_WINDOWS.zip
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 14
