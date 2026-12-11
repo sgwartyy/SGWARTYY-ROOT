@@ -13,10 +13,8 @@ jobs:
     runs-on: windows-latest
     steps:
       - name: Checkout source
-        uses: actions/checkout@v6
+        uses: actions/checkout@v5
 
-      # aqtinstall currently may fail with the runner's newest Python.
-      # Pin Python to a stable version before installing Qt.
       - name: Set up Python
         uses: actions/setup-python@v6
         with:
@@ -30,10 +28,13 @@ jobs:
           target: 'desktop'
           arch: 'win64_msvc2022_64'
           modules: 'qtbase'
-          cache: true
+          cache: false
           setup-python: false
+          aqtversion: '==3.2.1'
+          py7zrversion: '==0.22.*'
 
       - name: Configure
+        shell: pwsh
         run: cmake -S . -B build -A x64 -DCMAKE_PREFIX_PATH="$env:QT_ROOT_DIR"
 
       - name: Compile Release
@@ -60,7 +61,7 @@ jobs:
           Compress-Archive -Path package/* -DestinationPath SGWARTY_ROOT_PORTABLE_WINDOWS.zip -Force
 
       - name: Upload portable ZIP
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v4
         with:
           name: SGWARTY_ROOT_PORTABLE_WINDOWS
           path: SGWARTY_ROOT_PORTABLE_WINDOWS.zip
