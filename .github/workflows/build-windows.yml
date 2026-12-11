@@ -1,0 +1,60 @@
+name: Build SGWARTY ROOT for Windows
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ "main" ]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Install Qt 6
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.3'
+          host: 'windows'
+          target: 'desktop'
+          arch: 'win64_msvc2022_64'
+          modules: 'qtbase'
+          cache: true
+
+      - name: Configure
+        run: cmake -S . -B build -A x64 -DCMAKE_PREFIX_PATH="$env:QT_ROOT_DIR"
+
+      - name: Compile Release
+        run: cmake --build build --config Release --parallel
+
+      - name: Assemble portable folder
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path package | Out-Null
+          Copy-Item build/Release/SgwartyRoot.exe package/SGWARTY_ROOT.exe
+          windeployqt --release --no-translations --compiler-runtime --dir package package/SGWARTY_ROOT.exe
+          Copy-Item README.txt package/README.txt
+          @'
+          SGWARTY ROOT — PORTABLE WINDOWS BUILD
+
+          Запуск: дважды щёлкните SGWARTY_ROOT.exe.
+          Поддерживается Windows 10/11 x64.
+          Для обычного мониторинга права администратора не нужны.
+          Некоторые действия в диспетчере процессов ограничены правами Windows.
+
+          Приложение не обещает повышение FPS и не отключает системные службы.
+          Температуры и FPS в этой версии не реализованы.
+          '@ | Set-Content package/ПЕРЕД_ЗАПУСКОМ.txt -Encoding UTF8
+          Compress-Archive -Path package/* -DestinationPath SGWARTY_ROOT_PORTABLE_WINDOWS.zip -Force
+
+      - name: Upload portable ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: SGWARTY_ROOT_PORTABLE_WINDOWS
+          path: SGWARTY_ROOT_PORTABLE_WINDOWS.zip
+          if-no-files-found: error
+          retention-days: 30
